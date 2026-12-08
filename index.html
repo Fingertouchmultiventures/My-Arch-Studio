@@ -1858,7 +1858,7 @@ function planState(){
 function showResult(){sel=null; done(); setView(false); refresh(); fit()}
 
 function drawLayout(a){
-  const rooms=list(a.rooms).map(r=>({name:String(r.name||'ROOM').toUpperCase().slice(0,40),x:within(r.x,-200,200,'x'),y:within(r.y,-200,200,'y'),w:within(r.width,0.6,40,'width'),h:within(r.depth,0.6,40,'depth')}));
+  const rooms=list(a.rooms).map(r=>({name:String(r.name||'ROOM').toUpperCase().slice(0,40),x:within(r.x,-300,300,'x'),y:within(r.y,-300,300,'y'),w:within(r.width,0.6,120,'width'),h:within(r.depth,0.6,120,'depth')}));
   if(!rooms.length) throw new Error('give at least one room');
   rooms.forEach((r,i)=>rooms.slice(i+1).forEach(s=>{
     if(Math.min(r.x+r.w,s.x+s.w)-Math.max(r.x,s.x)>0.1&&Math.min(r.y+r.h,s.y+s.h)-Math.max(r.y,s.y)>0.1) throw new Error(r.name+' overlaps '+s.name+'. Rooms must only touch along edges.');
@@ -3134,6 +3134,318 @@ answer=function(q){
   }
   return answer14(q);
 };
+
+// ---------- v15: detailed building designs with amenities ----------
+(function(){
+  const B=(x,y,w,d,z1,z2,c)=>({x,y,w,d,z1,z2,c}), C=(x,y,r,z1,z2,c,n=10)=>({x,y,r,z1,z2,c,n});
+  const add=(name,cat,w,d,h,parts,o={})=>{ELEM[name]=Object.assign({name,cat,size:[w,d,h],parts,out:true,color:'#38bdf8'},o); ITEMS[name]=[w,d,h]};
+  const metal=[150,155,162], dark=[45,47,52], white=[240,240,236], conc=[185,183,178], wood=[150,111,80];
+  add('Lift car','Furniture',2,2,2.4,[B(0,0,2,2,0,2.4,[170,176,184]),B(0,-0.95,1.1,0.06,0,2.1,dark)],{out:false,color:'#a78bfa'});
+  add('Fuel pump island','Site equipment',1.4,5,1.6,[B(0,0,1.4,5,0,0.2,conc),...[-1.5,1.5].map(y=>B(0,y,0.5,0.4,0.2,1.6,[200,50,40]))]);
+  add('Forecourt canopy','Site equipment',16,8,5.4,[...[-7.5,7.5].flatMap(x=>[-3.5,3.5].map(y=>C(x,y,0.25,0,5,metal,8))),B(0,0,16,8,5,5.4,white),B(0,0,16.2,8.2,5.4,5.6,[200,40,40])]);
+  add('Prayer mat','Furniture',0.7,1.6,0.03,[B(0,0,0.7,1.6,0,0.03,[30,120,90]),B(0,0,0.5,1.3,0.03,0.04,[225,215,170])],{out:false,flat:3,fill:'#1e785a66',color:'#34d399'});
+  add('Escalator','Furniture',1.4,8,4,Array.from({length:12},(_,i)=>B(0,-3.6+i*0.65,1.2,0.65,0,0.3+i*0.28,metal)),{out:false,color:'#a78bfa'});
+  add('Generator set','Site equipment',2.5,1,1.5,[B(0,0,2.5,1,0,1.4,[220,170,40]),B(0.8,0,0.6,0.9,1.4,1.5,dark)],{out:false});
+  add('ATM','Furniture',0.8,0.8,1.8,[B(0,0,0.8,0.8,0,1.8,[60,70,90]),B(0,-0.35,0.6,0.1,1,1.5,[130,185,235])],{out:false,color:'#a78bfa'});
+  add('Stage platform','Furniture',6,3,0.6,[B(0,0,6,3,0,0.6,wood)],{out:false,flat:2,fill:'#96704f55',color:'#a78bfa'});
+  add('Minaret','Public',3,3,26,[C(0,0,1.2,0,20,[240,236,226],10),C(0,0,1.6,19,20.5,[60,150,120],10),C(0,0,0.9,20.5,24,[240,236,226],10),C(0,0,0.25,24,26,[220,190,60],6)],{round:true,color:'#60a5fa'});
+  ELEM['Minaret'].cat='Buildings: public';
+})();
+const SCRN=['STAIR','LIFT','VAULT','STORE','SERVER','THEATRE','PRINT','LINEN','CORRIDOR','LAUNDRY','HOUSEKEEPING','RECORDS','SECURITY'];
+// furniture recipes by room name: [kind, mode, options]
+// modes: N S E W (against a wall, centred), NW NE SW SE (corners), C (centre), row:N/S/E/W (as many as fit), grid, pews
+const RECIPES=[
+ [/CLASSROOM|ISLAMIYYA|CHILDREN/,[['Whiteboard','N'],['Office desk','NE'],['Office chair','NE2'],['School desk','grid',{top:2.3,gy:0.7,gx:0.4,side:0.8}],['Wardrobe','SW']]],
+ [/STAFF ROOM|COMMITTEE/,[['Conference table','C'],['Locker bank','W'],['Bookshelf','E'],['Kitchen counter','S']]],
+ [/ICT LAB|COMPUTER|OPEN OFFICE|BUSINESS/,[['Office desk','grid',{top:1,gy:1.1,gx:1.2,side:0.8,pair:'Office chair'}],['Bookshelf','W']]],
+ [/LIBRARY/,[['Shelving','row:N',{}],['Shelving','row:S',{}],['Conference table','C'],['Armchair','NE']]],
+ [/LAB(?!OUR)/,[['Kitchen counter','row:N',{}],['Kitchen counter','row:S',{}],['Wash basin','NE2'],['Office desk','C'],['Fridge','SW']]],
+ [/TOILET|WC|GENTS/,[['WC','row:N',{gap:0.7}],['Wash basin','row:S',{gap:0.6}]]],
+ [/CHANGING/,[['Locker bank','row:N',{}],['Bench','C'],['WC','SE'],['Wash basin','SW']]],
+ [/PRIVATE OFFICE|HEAD|ADMIN|OFFICE|MANAGER|MAYOR|SECRETARY|PASTOR|EXAM|REGISTRY|CUSTOMER SERVICE/,[['Office desk','C'],['Office chair','C2'],['Chair','C3'],['Bookshelf','W'],['Wardrobe','NE']]],
+ [/STORE/,[['Shelving','row:N',{}],['Shelving','row:S',{}]]],
+ [/RECORDS/,[['Shelving','grid',{top:0.6,gy:1.3,gx:0.5,side:0.5}]]],
+ [/RECEPTION|WAITING|LOBBY|FOYER|BANKING HALL/,[['Reception desk','N'],['Bench','grid',{top:3,gy:1.6,gx:1.2,side:1,bot:0.8}],['Potted plant','SW'],['Potted plant','SE'],['Television','W']]],
+ [/CONSULTING/,[['Office desk','NE'],['Office chair','NE2'],['Chair','NE3'],['Hospital bed','W'],['Wash basin','SE']]],
+ [/WARD/,[['Hospital bed','row:N',{gap:0.6}],['Hospital bed','row:S',{gap:0.6}],['Bedside table','SE'],['Wash basin','SW']]],
+ [/MATERNITY/,[['Hospital bed','row:N',{gap:0.6}],['Hospital bed','row:S',{gap:0.6}],['Wash basin','SE']]],
+ [/THEATRE/,[['Hospital bed','C'],['Shelving','N'],['Wash basin','NW'],['Wash basin','NE']]],
+ [/PHARMACY/,[['Shop counter','S'],['Shelving','row:N',{}],['Fridge','NW']]],
+ [/X-RAY/,[['Hospital bed','C'],['Office desk','NE'],['Wash basin','SW']]],
+ [/NURSES/,[['Reception desk','C'],['Fridge','NW'],['Shelving','S']]],
+ [/MAIN SANCTUARY/,[['Church pew','pews']]],
+ [/CHANCEL/,[['Pulpit','C'],['Altar table','N'],['Piano','W'],['Chair','row:S',{max:8}],['Potted plant','NE']]],
+ [/VESTRY|CHOIR/,[['Wardrobe','row:N',{}],['Piano','S'],['Chair','grid',{top:2,gy:0.7,gx:0.4,side:0.5}]]],
+ [/PRAYER HALL/,[['Prayer mat','grid',{top:1.5,gy:0.2,gx:0.3,side:0.8,bot:0.8}],['Pulpit','N'],['Shelving','S']]],
+ [/ENTRANCE/,[['Shelving','row:N',{}],['Bench','S']]],
+ [/ABLUTION/,[['Wash basin','row:N',{gap:0.5}],['Wash basin','row:S',{gap:0.5}],['WC','E'],['Bench','C']]],
+ [/ENSUITE/,[['WC','N'],['Wash basin','NE'],['Shower','SW']]],
+ [/GUEST/,[['Double bed','N'],['Bedside table','NW2'],['Bedside table','NE2'],['Wardrobe','W'],['Television','E'],['Office desk','SE'],['Chair','SE2']]],
+ [/RESTAURANT|FOOD COURT|CAFETERIA|CANTEEN|MAIN HALL/,[['Dining set','grid',{top:1,gy:1,gx:1,side:1,bot:1}],['Shop counter','N']]],
+ [/KITCHEN(?! [A-D])/,[['Kitchen counter','row:N',{}],['Cooker','NE2'],['Kitchen sink','S'],['Fridge','SW'],['Kitchen island','C']]],
+ [/BAR/,[['Shop counter','N'],['Bar stool','row:N2',{gap:0.4}],['Shelving','S'],['Coffee table','C']]],
+ [/GYM/,[['Washing machine','NE'],['Locker bank','W'],['Bench','C']]],
+ [/MEETING|CONFERENCE|COUNCIL/,[['Conference table','C'],['Office chair','row:CT',{}],['Whiteboard','N'],['Television','W']]],
+ [/SUPERMARKET/,[['Shelving','grid',{top:0.8,gy:2.6,gx:0.6,side:0.6,bot:3}],['Shop counter','row:S',{max:3}],['Fridge','NE']]],
+ [/SHOP/,[['Shop counter','S'],['Shelving','row:N',{}],['Wardrobe','W'],['Fridge','NE']]],
+ [/PRODUCTION|HALL/,[['Generator set','grid',{top:1.5,gy:3,gx:3,side:1.5,bot:1.5}],['Shelving','row:S',{}]]],
+ [/WAREHOUSE/,[['Shelving','grid',{top:1.5,gy:2.2,gx:1.0,side:1,bot:3}]]],
+ [/DISPATCH/,[['Office desk','C'],['Office chair','C2'],['Shelving','N']]],
+ [/BACK OFFICE/,[['Office desk','grid',{top:1,gy:1.1,gx:1.2,side:0.8,pair:'Office chair'}],['Shelving','W']]],
+ [/ATM/,[['ATM','row:N',{max:2}]]],
+ [/VAULT/,[['Locker bank','row:N',{}],['Shelving','row:S',{}]]],
+ [/SERVER/,[['Locker bank','row:N',{}],['Shelving','row:S',{}],['Wash basin','NE']]],
+ [/PRINT/,[['Office desk','C'],['Shelving','N']]],
+ [/PANTRY|KITCHENETTE/,[['Kitchen counter','N'],['Kitchen sink','NE'],['Fridge','SW']]],
+ [/STAIR/,[['Staircase','C']]],
+ [/LIFT/,[['Lift car','C']]],
+ [/LIVING/,[['3-seat sofa','S'],['Coffee table','C'],['TV unit','N'],['Dining set','NE']]],
+ [/KITCHEN [A-D]/,[['Kitchen counter','row:N',{}],['Cooker','S'],['Fridge','SW'],['Kitchen sink','E']]],
+ [/BEDROOM/,[['Double bed','N'],['Bedside table','NW2'],['Wardrobe','S'],['Dressing table','E']]],
+ [/BATH/,[['WC','NW'],['Wash basin','NE'],['Bathtub','S']]]
+];
+function placeAt(kind,x,y,rot){plan.items.push({kind,x:R2(x),y:R2(y),rot})}
+function furnishRoom(r,name){
+  const rec=RECIPES.find(p=>p[0].test(name)); if(!rec) return 0;
+  let n=0;
+  rec[1].forEach(([kind,mode,o])=>{
+    o=o||{}; const sz=ITEMS[kind]; if(!sz) throw new Error('recipe item '+kind);
+    const [iw,id]=sz, g=o.gap===undefined?0.3:o.gap, m=0.12;
+    const fits=(w,d)=>w<=r.w-0.3&&d<=r.d-0.3;
+    const wallPlace=(side,off=0)=>{ // against a wall, centred (off shifts along the wall in item widths)
+      const rot={N:0,S:180,W:270,E:90}[side], across=side==='N'||side==='S';
+      const w=across?iw:id, d=across?id:iw;
+      if(!fits(w,d)) return;
+      const cx=r.x+r.w/2+(across?off*(iw+0.15):0), cy=r.y+r.d/2+(across?0:off*(iw+0.15));
+      const px=side==='W'?r.x+m+d/2:side==='E'?r.x+r.w-m-d/2:cx, py=side==='N'?r.y+m+d/2:side==='S'?r.y+r.d-m-d/2:cy;
+      placeAt(kind,px,py,rot); n++;
+    };
+    if('NSEW'.includes(mode)&&mode.length===1) return wallPlace(mode);
+    const mm=mode.match(/^(N|S)(W|E)(\d?)$/); // corners: NW, NE2 = second place along
+    if(mm){
+      const [_,v,h,k]=mm, kk=+k||1, rot=v==='N'?0:180;
+      if(!fits(iw,id)) return;
+      const step=(kk-1)*(iw+0.15), px=h==='W'?r.x+m+iw/2+step:r.x+r.w-m-iw/2-step, py=v==='N'?r.y+m+id/2:r.y+r.d-m-id/2;
+      if(px-iw/2<r.x||px+iw/2>r.x+r.w) return;
+      placeAt(kind,px,py,rot); n++; return;
+    }
+    if(/^C\d?$/.test(mode)){const k=+mode.slice(1)||0; if(fits(iw,id)){placeAt(kind,r.x+r.w/2+(k>=2?(k===2?0.0:0.6):0),r.y+r.d/2+(k===2?-id/2-0.55:k===3?id/2+0.7:0),k===2?0:k===3?180:0); n++} return}
+    if(mode==='row:CT'){ // chairs around a table in the centre
+      const t=ITEMS['Conference table']; const cnt=Math.max(2,Math.floor(t[0]/0.7));
+      for(let i=0;i<cnt;i++){const x=r.x+r.w/2-t[0]/2+(i+0.5)*t[0]/cnt; placeAt(kind,x,r.y+r.d/2-t[1]/2-0.35,0); placeAt(kind,x,r.y+r.d/2+t[1]/2+0.35,180); n+=2}
+      return;
+    }
+    const rm=mode.match(/^row:([NSEW])(2?)$/);
+    if(rm){
+      const side=rm[1], inset=rm[2]?0.7:0, across=side==='N'||side==='S', rot={N:0,S:180,W:270,E:90}[side];
+      const L=across?r.w:r.d, w=across?iw:id, d=across?id:iw;
+      let cnt=Math.floor((L-0.3+g)/(w+g)); if(o.max) cnt=Math.min(cnt,o.max); if(cnt<1||d>(across?r.d:r.w)-0.3) return;
+      for(let i=0;i<cnt;i++){
+        const t=(i+0.5)/cnt*L, px=across?r.x+t:side==='W'?r.x+m+d/2+inset:r.x+r.w-m-d/2-inset, py=across?(side==='N'?r.y+m+d/2+inset:r.y+r.d-m-d/2-inset):r.y+t;
+        placeAt(kind,px,py,rot); n++;
+      }
+      return;
+    }
+    if(mode==='grid'){
+      const top=o.top||1, bot=o.bot||0.8, side=o.side||0.8, gx=o.gx===undefined?0.4:o.gx, gy=o.gy===undefined?0.5:o.gy, pair=o.pair?ITEMS[o.pair]:null;
+      const cw=iw+gx, ch=id+gy+(pair?0.7:0), W=r.w-2*side, Hh=r.d-top-bot;
+      let cols=Math.floor((W+gx)/cw), rows=Math.floor((Hh+gy)/ch); if(cols<1||rows<1) return;
+      cols=Math.min(cols,12); rows=Math.min(rows,10);
+      const ox=r.x+side+(W-(cols*cw-gx))/2;
+      for(let i=0;i<cols;i++) for(let j=0;j<rows;j++){
+        const x=ox+i*cw+iw/2, y=r.y+top+j*ch+id/2; placeAt(kind,x,y,0); n++;
+        if(pair){placeAt(o.pair,x,y+id/2+0.45,0); n++}
+      }
+      return;
+    }
+    if(mode==='pews'){ // two blocks of pews with a centre aisle
+      const aisle=1.6, perSide=Math.floor((r.w-aisle-0.8)/2/iw); if(perSide<1) return;
+      const rows=Math.floor((r.d-3)/(id+0.5)), left=r.x+(r.w-aisle)/2-perSide*iw, right=r.x+(r.w+aisle)/2;
+      for(let j=0;j<Math.min(rows,14);j++) for(let i=0;i<perSide;i++) for(const bx of [left,right]){placeAt(kind,bx+i*iw+iw/2,r.y+1.5+j*(id+0.5)+id/2,0); n++}
+    }
+  });
+  return n;
+}
+// doors and windows
+function holeAt(px,py,horiz,type,w){
+  const wl=plan.walls.find(q=>horiz?(Math.abs(q.y1-py)<0.03&&Math.abs(q.y2-py)<0.03&&Math.min(q.x1,q.x2)-0.02<=px&&Math.max(q.x1,q.x2)+0.02>=px):(Math.abs(q.x1-px)<0.03&&Math.abs(q.x2-px)<0.03&&Math.min(q.y1,q.y2)-0.02<=py&&Math.max(q.y1,q.y2)+0.02>=py));
+  if(!wl) return false;
+  const L=len(wl); w=Math.min(w,L-0.4); if(w<0.4) return false;
+  const pos=horiz?Math.abs(px-Math.min(wl.x1,wl.x2)):Math.abs(py-Math.min(wl.y1,wl.y2)), p=Math.max(w/2+0.1,Math.min(L-w/2-0.1,pos));
+  if(wl.openings.some(o=>Math.abs(o.pos-p)<(o.w+w)/2+0.1)) return false;
+  wl.openings.push({type,pos:R2(p),w}); return true;
+}
+function doorBetween(a,b,w){
+  const ov=(a1,a2,b1,b2)=>[Math.max(a1,b1),Math.min(a2,b2)];
+  let s=null;
+  if(Math.abs(a.y+a.d-b.y)<0.03){const [p,q]=ov(a.x,a.x+a.w,b.x,b.x+b.w); if(q-p>0.7) s={h:true,x:(p+q)/2,y:b.y}}
+  else if(Math.abs(b.y+b.d-a.y)<0.03){const [p,q]=ov(a.x,a.x+a.w,b.x,b.x+b.w); if(q-p>0.7) s={h:true,x:(p+q)/2,y:a.y}}
+  else if(Math.abs(a.x+a.w-b.x)<0.03){const [p,q]=ov(a.y,a.y+a.d,b.y,b.y+b.d); if(q-p>0.7) s={h:false,y:(p+q)/2,x:b.x}}
+  else if(Math.abs(b.x+b.w-a.x)<0.03){const [p,q]=ov(a.y,a.y+a.d,b.y,b.y+b.d); if(q-p>0.7) s={h:false,y:(p+q)/2,x:a.x}}
+  return s?holeAt(s.x,s.y,s.h,'door',w||0.9):false;
+}
+function doorOut(r,side,w){const c={x:r.x+r.w/2,y:r.y+r.d/2}; return side==='N'?holeAt(c.x,r.y,true,'door',w||1.2):side==='S'?holeAt(c.x,r.y+r.d,true,'door',w||1.2):side==='W'?holeAt(r.x,c.y,false,'door',w||1.2):holeAt(r.x+r.w,c.y,false,'door',w||1.2)}
+function windowsFor(r,rooms){
+  const inside=(x,y)=>rooms.some(q=>q!==r&&x>q.x+0.05&&x<q.x+q.w-0.05&&y>q.y+0.05&&y<q.y+q.d-0.05);
+  const sides=[['N',r.x+r.w/2,r.y-0.4,true,r.w,r.y],['S',r.x+r.w/2,r.y+r.d+0.4,true,r.w,r.y+r.d],['W',r.x-0.4,r.y+r.d/2,false,r.d,r.x],['E',r.x+r.w+0.4,r.y+r.d/2,false,r.d,r.x+r.w]];
+  let n=0;
+  sides.forEach(([s,tx,ty,h,L,at])=>{
+    if(inside(tx,ty)) return;
+    const wide=/TOILET|WC|ENSUITE|BATH|CHANGING|ABLUTION/.test(r.name)?0.6:L>9?2:1.5, cnt=Math.max(1,Math.floor(L/(wide>1?3.6:3)));
+    for(let i=0;i<cnt;i++){const t=(i+0.5)/cnt*L; const ok=h?holeAt(r.x+t,at,true,'window',Math.min(wide,L-0.6)):holeAt(at,r.y+t,false,'window',Math.min(wide,L-0.6)); if(ok) n++}
+  });
+  return n;
+}
+// corridor layouts become explicit rooms
+function corridorRooms(c,x0,y0){
+  const rooms=[], cor={name:c.corName||'CORRIDOR',x:x0,y:y0+c.N.d,w:c.W,d:c.cor,corridor:true,out:c.corOut||['W','E']};
+  const row=(spec,y,side)=>{let x=x0; const list=[]; spec.rooms.forEach(([nm,w,o],i)=>{const r=Object.assign({name:nm,x,y,w,d:spec.d,o:o||{}},{}); r.facing=side; list.push(r); x+=w}); return list};
+  const N=row(c.N,y0,'S'), S=row(c.S,y0+c.N.d+c.cor,'N');
+  return {rooms:[...N,cor,...S],cor};
+}
+function buildRooms(rooms,x0,y0){
+  drawLayout({rooms:rooms.map(r=>({name:r.name,x:r.x,y:r.y,width:r.w,depth:r.d}))});
+  let doors=0,wins=0,items=0;
+  rooms.forEach((r,i)=>{
+    const o=r.o||{};
+    if(!r.corridor){
+      items+=furnishRoom(r,r.name);
+      let target=null;
+      if(o.door==='none'){}
+      else if(o.door==='prev') target=rooms.filter(q=>q.facing===r.facing&&q.y===r.y)[rooms.filter(q=>q.facing===r.facing&&q.y===r.y).indexOf(r)-1];
+      else if(o.door==='next') target=rooms.filter(q=>q.facing===r.facing&&q.y===r.y)[rooms.filter(q=>q.facing===r.facing&&q.y===r.y).indexOf(r)+1];
+      else if(o.door) target=rooms.find(q=>q.name===o.door);
+      else target=rooms.find(q=>q.corridor)||null;
+      if(target&&doorBetween(r,target,o.dw)) doors++;
+      if(o.out&&doorOut(r,o.out,o.ow)) doors++;
+    } else {
+      (r.out||[]).forEach(s=>{if(doorOut(r,s,1.5)) doors++});
+    }
+  });
+  rooms.forEach(r=>{if(!SCRN.some(k=>r.name.includes(k))&&!(r.o&&r.o.nowin)) wins+=windowsFor(r,rooms)});
+  return {doors,wins,items};
+}
+// the catalogue of buildings
+const BUILD={
+ school:{label:'School (classroom block)',roof:'gable',floors:[
+  {c:{W:40,cor:2.4,corOut:['W','E'],N:{d:7.5,rooms:[['CLASSROOM 1',8],['CLASSROOM 2',8],['CLASSROOM 3',8],['CLASSROOM 4',8],['STAIR',4,{door:'none'}],['STORE',4]]},S:{d:7,rooms:[["HEAD TEACHER'S OFFICE",5],['ADMIN OFFICE',5,{out:'S',ow:1.8}],['STAFF ROOM',6],['LIBRARY',9],['ICT LAB',8],['BOYS TOILETS',3.5],['GIRLS TOILETS',3.5]]}}},
+  {c:{W:40,cor:2.4,corOut:['W','E'],N:{d:7.5,rooms:[['CLASSROOM 5',8],['CLASSROOM 6',8],['CLASSROOM 7',8],['CLASSROOM 8',8],['STAIR',4,{door:'none'}],['ART ROOM',4]]},S:{d:7,rooms:[['SCIENCE LAB 1',10],['SCIENCE LAB 2',10],['PREP ROOM',6],['EXAMS OFFICE',6],['BOYS TOILETS',4],['GIRLS TOILETS',4]]}}}],
+  out:[['Flagpole',-4,6],['Basketball hoop',-6,14,90],['Football goal',-12,30,0],['Bench',6,-3],['Bench',12,-3],['Tree',-3,-4],['Tree',14,-5],['Tree',44,-4],['Parking bay',20,28],['Parking bay',23,28],['Parking bay',26,28],['Gate',20,-6]],
+  amen:['Eight classrooms with desks and whiteboards, teacher desks and storage','Library with shelving and reading tables','ICT lab with 20+ computer stations','Two science laboratories with benches, sinks and a prep room','Head teacher, admin, staff and exams offices','Boys and girls toilets on both floors','Staircase with a store beneath; assembly area, flagpole, basketball hoop, football goal','Parking bays, gate, shade trees, benches']},
+ hospital:{label:'Hospital (general)',roof:'flat',floors:[{c:{W:44,cor:2.8,corOut:['W','E'],N:{d:8,rooms:[['RECEPTION AND WAITING',9,{out:'N',ow:2}],['CONSULTING ROOM 1',4],['CONSULTING ROOM 2',4],['PHARMACY',6],['LABORATORY',8],['X-RAY',6],['RECORDS',3],['TOILETS',4]]},S:{d:8,rooms:[['WARD A (MALE)',12,{dw:1.2}],['WARD B (FEMALE)',12,{dw:1.2}],['MATERNITY WARD',9,{dw:1.2}],['OPERATING THEATRE',7,{dw:1.4}],['NURSES STATION',4]]}}}],
+  out:[['Generator house',48,0],['Water tank',48,8],['Parking bay',10,-8],['Parking bay',13,-8],['Parking bay',16,-8],['Pickup',30,-8,90],['Street light',0,-4],['Tree',40,-6],['Tree',4,22]],
+  amen:['Reception and waiting hall with benches','Two consulting rooms with couch and desk','Pharmacy with counter and shelving; laboratory; X-ray room','Male, female and maternity wards (about 20 beds)','Operating theatre with scrub basins','Nurses station; medical records','Public toilets; standby generator house and water tank','Ambulance bay and visitor parking']},
+ church:{label:'Church',roof:'gable',explicit:[{rooms:[
+  {name:'FOYER',x:0,y:0,w:22,d:5,o:{out:'N',ow:2.4,door:'MAIN SANCTUARY',dw:2.4}},
+  {name:'MAIN SANCTUARY',x:0,y:5,w:16,d:22,o:{door:'none'}},
+  {name:"PASTOR'S OFFICE",x:16,y:5,w:6,d:6,o:{door:'FOYER'}},
+  {name:'VESTRY',x:16,y:11,w:6,d:6,o:{door:'MAIN SANCTUARY'}},
+  {name:'CHOIR ROOM',x:16,y:17,w:6,d:5,o:{door:'MAIN SANCTUARY'}},
+  {name:"CHILDREN'S ROOM",x:16,y:22,w:6,d:5,o:{door:'MAIN SANCTUARY'}},
+  {name:'CHANCEL',x:0,y:27,w:16,d:5,o:{door:'MAIN SANCTUARY',dw:3}},
+  {name:"MEN'S WC",x:16,y:27,w:3,d:5,o:{door:"CHILDREN'S ROOM"}},
+  {name:"WOMEN'S WC",x:19,y:27,w:3,d:5,o:{door:"CHILDREN'S ROOM"}}]}],
+  out:[['Parking bay',26,2],['Parking bay',29,2],['Parking bay',32,2],['Gate',11,-5],['Tree',-4,2],['Tree',26,20],['Fountain',11,-9],['Flagpole',-3,-3]],
+  amen:['Main sanctuary seating about 150 on pews with a centre aisle','Foyer / welcome area with benches','Chancel with pulpit, altar table, piano and choir chairs','Pastor\'s office, vestry and choir room','Children\'s room','Separate men\'s and women\'s toilets','Car park, gate and landscaping','Bell tower and sound system to be added by specialists']},
+ mosque:{label:'Mosque',roof:'flat',explicit:[{rooms:[
+  {name:'ENTRANCE AND SHOE AREA',x:0,y:0,w:28,d:4,o:{out:'N',ow:2.4,door:"MEN'S PRAYER HALL",dw:1.8}},
+  {name:"MEN'S PRAYER HALL",x:0,y:4,w:18,d:16,o:{door:'none'}},
+  {name:"WOMEN'S PRAYER HALL",x:18,y:4,w:10,d:16,o:{door:'ENTRANCE AND SHOE AREA',dw:1.5}},
+  {name:'ABLUTION (MEN)',x:0,y:20,w:10,d:6,o:{door:"MEN'S PRAYER HALL",dw:1.2}},
+  {name:"IMAM'S OFFICE",x:10,y:20,w:8,d:6,o:{door:"MEN'S PRAYER HALL"}},
+  {name:'ABLUTION (WOMEN)',x:18,y:20,w:10,d:6,o:{door:"WOMEN'S PRAYER HALL",dw:1.2}}]}],
+  out:[['Minaret',-3,-3],['Fountain',14,-7],['Parking bay',32,2],['Parking bay',35,2],['Parking bay',38,2],['Tree',-4,12],['Tree',32,14],['Gate',14,-12]],
+  amen:['Men\'s prayer hall with rows of prayer mats, minbar and mihrab wall (qibla to be set to the correct bearing)','Separate women\'s prayer hall','Entrance and shoe-rack area','Wudhu (ablution) rooms for men and women with basins, seating and toilets','Imam\'s office','Minaret, fountain, car park and landscaping','Dome and loudspeakers to be added by specialists']},
+ hotel:{label:'Hotel',roof:'flat',floors:[
+  {c:{W:40,cor:2.6,corOut:['W','E'],N:{d:7,rooms:[['RESTAURANT',14],['KITCHEN',8],['STORE',4],['STAIR',4,{door:'none'}],['LIFT',4],['LAUNDRY',6]]},S:{d:7,rooms:[['LOBBY AND RECEPTION',12,{out:'S',ow:2.4}],['BAR',9],["MANAGER'S OFFICE",5],['ADMIN OFFICE',5],['TOILETS',4],['GYM',5]]}}},
+  {c:{W:40,cor:2.6,corOut:['W','E'],N:{d:7,rooms:[...[101,102,103,104].flatMap(n=>[['GUEST ROOM '+n,4.2],['ENSUITE '+n,1.8,{door:'prev',dw:0.8}]]),['LINEN STORE',2],['STAIR',4,{door:'none'}],['LIFT',4],['HOUSEKEEPING',6]]},S:{d:7,rooms:[...[105,106,107,108,109,110].flatMap(n=>[['GUEST ROOM '+n,4.2],['ENSUITE '+n,1.8,{door:'prev',dw:0.8}]]),['STAFF ROOM',4]]}}}],
+  typical:4,
+  out:[['Parking bay',4,-9],['Parking bay',7,-9],['Parking bay',10,-9],['Parking bay',13,-9],['Car',20,-9,90],['Swimming pool',8,20],['Tree',-4,2],['Palm tree',30,-6],['Gate',20,-12],['Street light',-3,-8]],
+  amen:['Lobby with reception desk, lounge seating and plants','Restaurant, full kitchen and a bar','Manager and admin offices; gym; public toilets','Typical floors: 10 guest rooms each with double bed, wardrobe, desk, TV and an ensuite (WC, basin, shower)','Linen store and housekeeping on every floor','Staircase and passenger lift core','Laundry and kitchen store; swimming pool, parking and landscaping']},
+ apartment:{label:'Apartment block (4 flats a floor)',roof:'flat',floors:[{c:{W:30,cor:2.2,corOut:['W','E'],N:{d:8,rooms:[['KITCHEN A',2.5,{door:'LIVING A'}],['LIVING A',4.5,{}],['BEDROOM A',3.5,{door:'LIVING A'}],['BATH A',2.5,{door:'prev',dw:0.8}],['STAIR',4,{door:'none'}],['KITCHEN B',2.5,{door:'LIVING B'}],['LIVING B',4.5,{}],['BEDROOM B',3.5,{door:'LIVING B'}],['BATH B',2.5,{door:'prev',dw:0.8}]]},S:{d:8,rooms:[['KITCHEN C',2.5,{door:'LIVING C'}],['LIVING C',4.5,{}],['BEDROOM C',3.5,{door:'LIVING C'}],['BATH C',2.5,{door:'prev',dw:0.8}],['LIFT AND SERVICES',4,{door:'none'}],['KITCHEN D',2.5,{door:'LIVING D'}],['LIVING D',4.5,{}],['BEDROOM D',3.5,{door:'LIVING D'}],['BATH D',2.5,{door:'prev',dw:0.8}]]}}}],typical:4,
+  out:[['Parking bay',3,-9],['Parking bay',6,-9],['Parking bay',9,-9],['Parking bay',12,-9],['Generator house',34,0],['Water tank',34,6],['Tree',-4,0],['Gate',15,-12]],
+  amen:['Four self-contained flats a floor, each with living room, kitchen, bedroom and bathroom','Shared corridor, staircase and lift core','Four floors, 16 flats in all','Car parking, generator house and water tank']},
+ office:{label:'Office block',roof:'flat',floors:[
+  {c:{W:36,cor:2.8,corOut:['W','E'],N:{d:8,rooms:[['RECEPTION',12,{out:'N',ow:2.4}],['SECURITY',4],['OPEN OFFICE G',12],['STAIR',4,{door:'none'}],['LIFT',4]]},S:{d:8,rooms:[['CAFETERIA',12],['MEETING ROOM G',8],['PRINT ROOM',4],['TOILETS',6],['SERVER ROOM',6]]}}},
+  {c:{W:36,cor:2.8,corOut:['W','E'],N:{d:8,rooms:[['OPEN OFFICE 1',16],['OPEN OFFICE 2',12],['STAIR',4,{door:'none'}],['LIFT',4]]},S:{d:8,rooms:[["MANAGER'S OFFICE",6],['MEETING ROOM',8],['CONFERENCE ROOM',10],['PRINT ROOM',4],['TOILETS',8]]}}}],typical:5,
+  out:[['Parking bay',4,-9],['Parking bay',7,-9],['Parking bay',10,-9],['Parking bay',13,-9],['Car',20,-9,90],['Generator house',40,0],['Tree',-4,2],['Flagpole',-3,-4]],
+  amen:['Ground floor reception, security post and cafeteria','Open-plan offices with desks and chairs on every floor','Manager\'s office, meeting and conference rooms','Print room and server room; toilets on every floor','Staircase and passenger lift core','Parking, standby generator and landscaping']},
+ mall:{label:'Shopping mall',roof:'flat',floors:[{c:{W:48,cor:6,corName:'ATRIUM CORRIDOR',corOut:['W','E'],N:{d:9,rooms:[['SHOP 1',8],['SHOP 2',8],['SHOP 3',8],['SHOP 4',8],['SHOP 5',8],['SHOP 6',8]]},S:{d:9,rooms:[['SUPERMARKET',16,{out:'S',ow:3}],['FOOD COURT',12],['SHOP 7',6],['TOILETS',4],['SECURITY OFFICE',5],['MANAGEMENT OFFICE',5]]}}}],
+  out:[['Parking lot',50,-2],['Street light',-3,-4],['Palm tree',-4,4],['Palm tree',52,4],['Bus shelter',20,-6],['Generator house',54,22]],
+  amen:['Six retail shops with counters and shelving, plus a seventh unit','Supermarket with shelving aisles and three tills','Food court with seating and serving counters','Wide atrium corridor with seating space','Public toilets, security office and management office','Large parking lot, bus shelter and standby generator']},
+ bank:{label:'Bank branch',roof:'flat',floors:[{c:{W:24,cor:2,corOut:['W','E'],N:{d:8,rooms:[['BANKING HALL',12,{out:'N',ow:2.4}],['CUSTOMER SERVICE',6],["MANAGER'S OFFICE",6]]},S:{d:7,rooms:[['ATM LOBBY',4,{out:'S',ow:1.2}],['VAULT',5,{door:'BACK OFFICE'}],['BACK OFFICE',8],['STAFF TOILETS',3],['SERVER ROOM',4]]}}}],
+  out:[['Parking bay',2,-9],['Parking bay',5,-9],['Parking bay',8,-9],['Generator house',28,0],['Tree',-4,0],['Bollard',2,-3],['Bollard',6,-3],['Bollard',10,-3]],
+  amen:['Banking hall with teller counter, waiting seats and reception','Customer service desk and manager\'s office','Strong room (vault) opening off the back office','ATM lobby with two ATMs open to the street','Back office, server room and staff toilets','Parking, bollards for security, generator']},
+ townhall:{label:'Town hall',roof:'gable',floors:[{c:{W:40,cor:3,corOut:['W','E'],N:{d:9,rooms:[['COUNCIL CHAMBER',14],["MAYOR'S OFFICE",7],['SECRETARY',5],['REGISTRY',8],['TOILETS',6]]},S:{d:9,rooms:[['MAIN HALL',18,{out:'S',ow:2.4}],['COMMITTEE ROOM',8],['LIBRARY',8],['KITCHENETTE',6]]}}}],
+  out:[['Flagpole',-4,6],['Fountain',20,24],['Parking bay',44,0],['Parking bay',47,0],['Tree',-4,16],['Tree',44,16],['Statue on plinth',20,-6]],
+  amen:['Council chamber with a large table and chairs','Mayor\'s office, secretary and registry','Main hall for about 100 with chairs and serving counter','Committee room and public library','Kitchenette and toilets','Flagpole, statue, fountain and parking']},
+ warehouse:{label:'Warehouse',roof:'gable',explicit:[{rooms:[
+  {name:'WAREHOUSE HALL',x:0,y:0,w:30,d:16,o:{out:'S',ow:4,door:'none'}},
+  {name:'OFFICE',x:30,y:0,w:6,d:5,o:{door:'WAREHOUSE HALL'}},
+  {name:'TOILETS',x:30,y:5,w:6,d:3,o:{door:'WAREHOUSE HALL'}},
+  {name:'CANTEEN',x:30,y:8,w:6,d:4,o:{door:'WAREHOUSE HALL'}},
+  {name:'DISPATCH OFFICE',x:30,y:12,w:6,d:4,o:{door:'WAREHOUSE HALL'}}]}],
+  out:[['Truck',10,22,0],['Truck',20,22,0],['Parking bay',40,0],['Parking bay',43,0],['Generator house',40,10],['Water tank',40,16],['Fence',0,-3],['Gate',15,-4]],
+  amen:['30 × 16 m storage hall with racking aisles','Large roller doors for loading','Office, dispatch office, canteen and toilets','Truck loading apron, staff parking','Generator house, water tank, fenced compound']},
+ factory:{label:'Small factory',roof:'gable',explicit:[{rooms:[
+  {name:'PRODUCTION HALL',x:0,y:0,w:24,d:14,o:{out:'S',ow:4,door:'none'}},
+  {name:'QC LAB',x:24,y:0,w:6,d:5,o:{door:'PRODUCTION HALL'}},
+  {name:'FACTORY OFFICE',x:24,y:5,w:6,d:4,o:{door:'PRODUCTION HALL'}},
+  {name:'CHANGING ROOM',x:24,y:9,w:6,d:5,o:{door:'PRODUCTION HALL'}},
+  {name:'STORE',x:30,y:0,w:6,d:7,o:{out:'E',ow:1.8,door:'none'}},
+  {name:'CANTEEN',x:30,y:7,w:6,d:7,o:{out:'E',ow:1.2,door:'none'}}]}],
+  out:[['Generator house',40,0],['Fuel storage tank',44,10],['Silo',44,-6],['Water tank',40,16],['Truck',12,20,0],['Parking bay',3,-6],['Parking bay',6,-6],['Fence',0,-4]],
+  amen:['24 × 14 m production hall with machine bays','Quality-control lab, factory office and changing room with lockers','Raw-material store and staff canteen','Loading doors, truck apron and staff parking','Generator house, fuel tank, silo and water tank']},
+ station:{label:'Filling station',roof:'flat',explicit:[{rooms:[
+  {name:'SHOP',x:0,y:0,w:8,d:5,o:{out:'S',ow:2,door:'none'}},
+  {name:'OFFICE',x:8,y:0,w:4,d:5,o:{door:'SHOP'}},
+  {name:'TOILETS',x:12,y:0,w:4,d:5,o:{out:'S',ow:0.9,door:'none'}},
+  {name:'STORE',x:16,y:0,w:4,d:5,o:{out:'S',ow:0.9,door:'none'}}]}],
+  out:[['Forecourt canopy',10,12],['Fuel pump island',5,12],['Fuel pump island',15,12],['Floodlight mast',22,10],['Road',10,26,90],['Parking bay',24,0],['Car',-4,12,0],['Tree',-4,0]],
+  amen:['Forecourt canopy with two pump islands (four pumps)','Shop with counter, shelves and fridge','Office, public toilets and store','Floodlight mast, parking and road frontage','Underground tanks and safety equipment to be specified by a petroleum engineer']}
+};
+const BUILD_ALIASES={school:/school|college|classroom/,hospital:/hospital|clinic|health/,church:/church|chapel|cathedral/,mosque:/mosque|masjid/,hotel:/hotel|lodge|guest ?house/,apartment:/apartment|flats|block of flats/,office:/office|corporate/,mall:/mall|supermarket|shopping/,bank:/bank/,townhall:/town ?hall|civic|council/,warehouse:/warehouse|depot|store house/,factory:/factory|industrial|plant/,station:/filling|petrol|gas station|fuel station/};
+function buildingKey(t){t=String(t||'').toLowerCase(); return BUILD[t]?t:Object.keys(BUILD_ALIASES).find(k=>BUILD_ALIASES[k].test(t))||null}
+function designBuilding(a){
+  const key=buildingKey(a.type); if(!key) throw new Error('type is one of: '+Object.keys(BUILD).join(', '));
+  const spec=BUILD[key], x0=3, y0=3, prevTurn=turn; turn={};
+  let totalDoors=0,totalWins=0,totalItems=0,floorsMade=0;
+  try{
+    const levels=spec.explicit?spec.explicit.map(e=>({rooms:e.rooms.map(r=>Object.assign({},r,{x:r.x+x0,y:r.y+y0}))})):spec.floors.map(f=>corridorRooms(f.c,x0,y0));
+    const want=a.floors?Math.round(within(a.floors,1,6,'floors')):null;
+    // start from a clean single floor
+    while(plan.levels.length>1) removeFloor();
+    plan.items=plan.items.filter(i=>!outdoor(i)||false);
+    const total=spec.explicit?1:(want||spec.typical||spec.floors.length);
+    for(let f=0;f<total;f++){
+      const lv=levels[Math.min(f,levels.length-1)];
+      if(f>0){addFloor(false); plan.names[plan.level]=f===1?'First floor':f===2?'Second floor':f===3?'Third floor':'Floor '+(f+1)}
+      else plan.names[0]='Ground floor';
+      const r=buildRooms(lv.rooms,x0,y0); totalDoors+=r.doors; totalWins+=r.wins; totalItems+=r.items; floorsMade++;
+    }
+    openFloor(0);
+    plan.roof=spec.roof; plan.pitch=spec.roof==='gable'?22:plan.pitch;
+    (spec.out||[]).forEach(([kind,dx,dy,rot])=>{if(ITEMS[kind]) plan.items.push({kind,x:R2(x0+dx),y:R2(y0+dy),rot:rot||0})});
+    store(); setView(false); refresh(); fit();
+  } finally {turn=prevTurn}
+  const rooms=roomSchedule();
+  openPanel('<h3>'+esc(spec.label)+'</h3><p>'+floorsMade+' floor'+(floorsMade>1?'s':'')+', '+totalDoors+' doors, '+totalWins+' windows, '+totalItems+' pieces of furniture and equipment.</p><h3>Amenities</h3><ul>'+spec.amen.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul><h3>Spaces</h3>'+rows_([['Floor','Space','m²'],...rooms.map(r=>[r.floor,r.room,r.areaM2??'open'])]));
+  return {built:spec.label,floors:floorsMade,doors:totalDoors,windows:totalWins,furniturePieces:totalItems,amenities:spec.amen,spaces:rooms.map(r=>r.floor+': '+r.room+' '+(r.areaM2??'?')+' m²'),note:'A first-draft layout to develop, not a code-compliant design. Check fire escape, accessibility, structure and services with the relevant professionals.'};
+}
+TOOLDEFS.push({name:'design_building',description:'Builds a DETAILED furnished floor plan with the amenities of a building type, replacing the current plan: type is school, hospital, church, mosque, hotel, apartment, office, mall, bank, townhall, warehouse, factory or station (filling station). Optional floors (2-6) for hotel, apartment and office. Rooms, doors, windows, furniture, outdoor items and roof are all created; the result lists the amenities and room areas. Use this when the user asks for a detailed design, plan or amenities of one of these buildings.',inputSchema:obj({type:S,floors:N},['type']),run:designBuilding});
+const answer15=answer;
+answer=function(q){
+  const t=String(q).toLowerCase(), k=buildingKey(t);
+  if(k&&/(design|plan|layout|detail|amenit|interior|floor plan|give me|draw|create|build)/.test(t)&&!/massing|block model|3d model only/.test(t)&&!/^(add|put|place|insert)\b/.test(t.trim())){
+    try{const r=designBuilding({type:k}); return 'Done: '+r.built+', '+r.floors+' floor'+(r.floors>1?'s':'')+', '+r.doors+' doors, '+r.windows+' windows and '+r.furniturePieces+' furniture pieces. The amenities and room areas are in the panel. Undo brings back what was there.'}catch(e){return e.message}
+  }
+  return answer15(q);
+};
+{const f1=TOOLDEFS.find(d=>d.name==='add_furniture'); if(f1&&!f1.description.includes('Lift car')) f1.description=f1.description.replace(/Kinds: .*$/,'Kinds: '+Object.keys(ITEMS).join(', ')+'.'); if(typeof furn!=='undefined'&&furn) furn.description=f1.description}
+// Studio tab: a button per building type
+TABS.Studio=(prev=>()=>prev()+group('Detailed buildings','<select id="bldSel">'+Object.keys(BUILD).map(k=>'<option value="'+k+'">'+BUILD[k].label+'</option>').join('')+'</select>'+btn('bldGo','Design with amenities')))(TABS.Studio);
+const tabBefore15=showTab;
+showTab=function(name){tabBefore15(name); on('bldGo',()=>tell(()=>{const r=designBuilding({type:$('bldSel').value}); return 'Built '+r.built+'. Amenities and room areas are in the panel.'}))};
 
 </script>
 </body>
