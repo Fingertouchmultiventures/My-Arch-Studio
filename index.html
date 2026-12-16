@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <meta name="theme-color" content="#1f2937">
-<title>My Arch Studio</title>
+<title>Haven Arch Studio</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Arch Studio"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Haven Arch"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#222933;color:#e5e7eb;font-size:13px}
 body{display:flex;flex-direction:column;height:100dvh}
@@ -1403,7 +1403,7 @@ const MARK={yes:'✅ Available',part:'🟡 Partly',no:'❌ Not yet'};
 const DOCKEY='myArchStudioDoc';
 let doc=null; try{doc=JSON.parse(localStorage.getItem(DOCKEY))}catch(e){}
 function showLearn(){
-  $('panel').innerHTML='<button id="shut">Close</button><h3>Learn 3D</h3><p>Topics in the order common AutoCAD 3D courses use, with what this app can do.</p><table><tr><th>Topic</th><th>In AutoCAD</th><th>In My Arch Studio</th></tr>'+
+  $('panel').innerHTML='<button id="shut">Close</button><h3>Learn 3D</h3><p>Topics in the order common AutoCAD 3D courses use, with what this app can do.</p><table><tr><th>Topic</th><th>In AutoCAD</th><th>In Haven Arch Studio</th></tr>'+
     LESSONS.map((l,i)=>'<tr><td>'+(i+1)+'. '+l[0]+'</td><td>'+l[1]+'</td><td>'+MARK[l[3]]+'. '+l[2]+'</td></tr>').join('')+'</table>'+
     '<h3>My document</h3><p>'+(doc?'Loaded: '+esc(doc.name):'None loaded.')+'</p><button id="loadDoc">Load a text file</button> '+(doc?'<button id="dropDoc">Remove</button>':'')+'<p>It stays on this device. Then ask the copilot: "search extrude".</p>';
   $('panel').style.display='block'; on('shut',()=>$('panel').style.display='none');
@@ -2089,7 +2089,7 @@ const TOOLDEFS=[
 ];
 const DOING={read_plan:'Reading your plan',design_bungalow:'Designing',draw_layout:'Drawing rooms',add_openings:'Placing doors and windows',add_furniture:'Placing furniture',add_objects:'Drawing',edit_objects:'Editing',project:'Updating the project',show:'Changing the view',start_tool:'Picking the tool',check_and_quantities:'Checking',undo_redo:'Undo / redo',save_file:'Preparing the file',search_my_document:'Searching your document'};
 
-const RULES=()=>`You are the copilot inside "My Arch Studio", an app the user (an architect) uses on a phone or laptop for 2D drafting and 3D building design. You act through the tools, which change the real drawing on their screen.
+const RULES=()=>`You are the copilot inside "Haven Arch Studio", an app the user (an architect) uses on a phone or laptop for 2D drafting and 3D building design. You act through the tools, which change the real drawing on their screen.
 How to work:
 - Understand loose wording, typos, pidgin or shorthand. "3 bedroom flat", "do me a duplex", "make am bigger" are all requests to act.
 - When the request is clear enough, DO it with sensible architectural defaults and say what you assumed. Ask one short question only when you cannot reasonably guess.
