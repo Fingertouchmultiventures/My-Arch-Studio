@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#1f2937">
 <title>My Arch Studio</title>
 <link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Arch Studio"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#222933;color:#e5e7eb;font-size:13px}
 body{display:flex;flex-direction:column;height:100dvh}
@@ -1319,8 +1322,15 @@ $('tUndo').onclick=undo; $('tRedo').onclick=redo;
 
 // ---------- Install as an app ----------
 let installer=null;
+const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault(); installer=e; $('tInstall').style.display=''});
-$('tInstall').onclick=()=>{if(installer){installer.prompt(); installer=null; $('tInstall').style.display='none'}};
+window.addEventListener('appinstalled',()=>{installer=null; $('tInstall').style.display='none'});
+if(!standalone&&location.protocol.startsWith('http')) $('tInstall').style.display='';
+$('tInstall').onclick=()=>{
+  if(installer){installer.prompt(); installer=null; return}
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  say(ios?'To install on iPhone or iPad: tap the Share button in Safari, then Add to Home Screen.':'To install: open the browser menu and choose Install app (or Add to Home screen).');
+};
 $('floor').onchange=()=>{snapshotless(+$('floor').value)};
 function snapshotless(i){openFloor(i); sel=null; store(); setView(false); refresh(); fit()}
 $('addFloor').onclick=()=>addFloor(false); $('copyFloor').onclick=()=>addFloor(true); $('delFloor').onclick=removeFloor;
